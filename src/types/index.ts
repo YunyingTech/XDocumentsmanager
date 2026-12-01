@@ -167,6 +167,7 @@ export interface SearchBackendStatus {
 }
 
 export interface SearchFilters {
+  scope?: 'all' | 'title' | 'content';
   folder_id?: number;
   date_from?: string;
   date_to?: string;
@@ -304,6 +305,10 @@ export interface WindowsOcrProgress {
   progress: number;
 }
 export interface StartupStatus {
+  completed_steps?: number;
+  elapsed_ms?: number;
+  processed?: number;
+  total?: number | null;
   phase: 'database' | 'local_index' | 'search_starting' | 'search_sync' | 'ready' | 'failed';
   ready: boolean;
   error: string | null;

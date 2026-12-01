@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.1.13 — 2026-11-22
+
+### Fixed and improved
+
+- Fix the folder button in search results opening Explorer Home instead of revealing the matching file. Windows now resolves the file through native Shell APIs and selects it in its containing folder.
+- Support Chinese names, spaces, commas, brackets, extended Windows paths and deeply nested paths without constructing an Explorer command line.
+- Run folder opening in the background, show a loading indicator, prevent repeated clicks while opening, and display an actionable error if a file has moved or its location is unavailable. Keep search results available for retry.
+- Preserve existing indexes, search settings and indexed documents; no reindex is required.
+
+### Validation
+
+- Add regression tests for folder opening failures, retry and pending-state behavior, plus missing-file validation and an opt-in native Explorer integration check.
+- Verify actual Explorer folder location and selected file for ordinary, Chinese/special-character, extended-prefix and long paths.
+
+## 0.1.12 — 2026-11-17
+
+### Added
+
+- Search all fields, titles/file names only, or document content only. Combine any mode with a specific indexed folder or all folders.
+- Use the existing Elasticsearch and Tantivy fields directly. No index schema, tokenizer, database migration, or index rebuild is required for these search options.
+
+### Fixed and improved
+
+- Reset pagination and discard stale results when the search text, mode, or folder changes; preserve selected AI terms when changing filters.
+- Move search-result database reads, history writes, and snippet generation to background workers. Release the database lock before processing document text and avoid copying full document text during hydration.
+- Keep title/content-only queries within their selected fields, including field-qualified input in the embedded backend.
+- Replace the search hint that advertised unsupported `name:`, `ext:`, and `size:` shortcuts with a keyword hint.
+- Update affected frontend tool dependencies and override the typography plugin's selector parser to resolve all eight reported npm audit findings.
+
+### Validation
+
+- Add stored-index compatibility checks, scope/folder combination tests, pagination and stale-request regressions.
+- Add a release gate that compares 60 queries across real Elasticsearch and Tantivy on 1,000 indexed documents and verifies that the queries do not change index data.
+
 ## 0.1.10 — 2026-10-10
 
 ### Fixed

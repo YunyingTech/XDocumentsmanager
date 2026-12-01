@@ -6,6 +6,32 @@ A Windows and macOS desktop PDF document manager for PDF collections across loca
 
 Files stay in place. Local indexing, RapidOCR, Windows OCR, and PaddleOCR do not upload documents. MinerU is an optional external OCR service and sends selected files to the configured endpoint. See [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md) for the current architecture, privacy boundaries, known limits, and delivery plan.
 
+## Screenshots
+
+The screenshots use demo folders, files, logs, and update versions. The startup progress image shows the status bar introduced in v0.1.14.
+
+| Document workspace | Folder management |
+| --- | --- |
+| ![Document workspace](doc/screenshots/01-文件工作区.png) | ![Folder management](doc/screenshots/02-资料夹管理.png) |
+
+| File browser | Full-text search |
+| --- | --- |
+| ![File browser](doc/screenshots/03-文件浏览.png) | ![Full-text search](doc/screenshots/04-搜索.png) |
+
+| OCR processing | Settings and background updates |
+| --- | --- |
+| ![OCR processing](doc/screenshots/05-OCR.png) | ![Settings and background updates](doc/screenshots/06-设置与更新.png) |
+
+| Application logs |
+| --- |
+| ![Application logs](doc/screenshots/07-运行日志.png) |
+
+**Startup progress:** the status bar shows the current stage while the search service prepares in the background.
+
+![Background search service startup progress](doc/screenshots/startup-progress-v0.1.14.png)
+
+For step-by-step instructions, see the [illustrated user guide (Chinese)](doc/使用说明.md) or download the [PDF manual (Chinese)](doc/XDocuments-%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.pdf).
+
 ## Features
 
 - 📁 **Index local folders & SMB shares** — Add UNC paths like `\\server\share\pdfs` or local paths
@@ -18,6 +44,8 @@ Files stay in place. Local indexing, RapidOCR, Windows OCR, and PaddleOCR do not
 - ⚡ **Memory efficient** — Tauri 2.0 (Rust backend) uses 30–50MB idle vs Electron's 150–300MB
 
 ## Incremental processing model
+
+Search supports **All fields**, **Title / file name**, and **Content only**, combined with all indexed folders or one selected folder. Title searches match file names and PDF title metadata; content searches match indexed body/OCR text only. These options query the existing Elasticsearch and Tantivy fields and require no re-indexing after upgrading. Changing filters resets pagination.
 
 Indexing is incremental by default. Each scan streams directory entries instead of collecting the full tree in memory, compares file size and nanosecond modification time, and hashes only new or changed PDFs. Search documents are updated or deleted in bounded batches. The **Full re-index** command is a separate, confirmed action that re-hashes every PDF and rebuilds both search backends.
 
