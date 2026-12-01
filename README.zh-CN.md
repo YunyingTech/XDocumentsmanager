@@ -26,6 +26,10 @@ XDocuments Manager 是适用于 Windows 和 macOS 的桌面 PDF 文档管理器�
 | --- |
 | ![运行日志](doc/screenshots/07-运行日志.png) |
 
+**启动进度：**搜索服务在后台准备时，状态栏会显示当前阶段。下图为 v0.1.14 的启动进度条。
+
+![搜索服务后台准备进度](doc/screenshots/startup-progress-v0.1.14.png)
+
 更多操作步骤请查看[截图版使用说明](doc/使用说明.md)，也可直接下载[PDF 版说明书](doc/XDocuments-%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.pdf)。
 
 ## 功能特性
