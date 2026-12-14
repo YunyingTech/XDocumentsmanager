@@ -102,6 +102,10 @@ export async function showInFolder(path: string): Promise<void> {
   return invoke('show_in_folder', { path });
 }
 
+export async function savePdfAs(path: string): Promise<void> {
+  return invoke('save_pdf_as', { path });
+}
+
 // ── Viewer ──
 
 export async function readFileBytes(path: string): Promise<number[]> {

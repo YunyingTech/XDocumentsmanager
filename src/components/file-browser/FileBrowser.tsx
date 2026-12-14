@@ -1,3 +1,4 @@
+import { joinDocumentPath } from '../../lib/documentPath';
 import { useEffect } from 'react';
 import { useFolderStore } from '../../stores/folderStore';
 import { useFileStore } from '../../stores/fileStore';
@@ -83,7 +84,7 @@ export function FileBrowser() {
           {selectedFile && (
             <div className="min-h-0 min-w-0">
               <PdfViewer
-                filePath={joinWindowsPath(selectedFolder.path, selectedFile.relative_path)}
+                filePath={joinDocumentPath(selectedFolder.path, selectedFile.relative_path)}
                 fileName={selectedFile.file_name}
                 mode="embedded"
                 onClose={() => selectFile(null)}
@@ -94,8 +95,4 @@ export function FileBrowser() {
       )}
     </div>
   );
-}
-
-function joinWindowsPath(basePath: string, relativePath: string): string {
-  return `${basePath.replace(/[\\/]$/, '')}\\${relativePath.replace(/^[\\/]/, '')}`;
 }

@@ -81,6 +81,7 @@ pub fn run() {
             commands::viewer::read_file_bytes,
             commands::viewer::read_file_bytes_range,
             commands::viewer::show_in_folder,
+            commands::viewer::save_pdf_as,
             // OCR
             commands::ocr::check_ocr_health,
             commands::ocr::submit_ocr_task,

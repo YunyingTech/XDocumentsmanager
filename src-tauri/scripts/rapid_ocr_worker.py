@@ -159,15 +159,52 @@ def cached_engine(cache, language, model, device_mode):
     return cache[key]
 
 
+def page_recognizer(cache, language, model, device, task_id=None):
+    engine, status = cached_engine(cache, language, model, device)
+    event = {"type": "runtime"}
+    if task_id is not None:
+        event["task_id"] = task_id
+    emit({**event, **status})
+
+    def recognize(image_path):
+        nonlocal engine, status
+        try:
+            return engine(image_path)
+        except Exception as error:
+            # RapidOCR can wrap ONNX's UnicodeDecodeError in a traceback string.
+            # Mixed sessions can also use DirectML even when active_provider is CPU.
+            provider = status["requested_provider"]
+            if device != "auto" or provider == CPU_PROVIDER or not any(
+                providers and providers[0] == provider
+                for providers in status["session_providers"]
+            ):
+                raise
+            detail = str(error).strip().splitlines()
+            reason = detail[-1][:300] if detail else type(error).__name__
+            cpu, cpu_status = cached_engine(cache, language, model, "cpu")
+            status = {
+                **cpu_status,
+                "requested_provider": provider,
+                "fallback_reason": f"{provider} inference failed; using CPU: {reason}",
+            }
+            engine = cpu
+            cache[(language, model, device)] = (engine, status)
+            emit({**event, **status})
+        # Retry only the affected page, outside the GPU exception handler.
+        return engine(image_path)
+
+    return recognize
+
+
 def process_document(input_path, output_path, engine, task_id=None):
     import fitz
 
-    document = fitz.open(input_path)
-    if document.page_count == 0:
-        raise RuntimeError("The PDF contains no pages")
-
     pages = []
-    with tempfile.TemporaryDirectory(prefix="xdocuments-rapidocr-") as temp_dir:
+    with fitz.open(input_path) as document, tempfile.TemporaryDirectory(
+        prefix="xdocuments-rapidocr-"
+    ) as temp_dir:
+        if document.page_count == 0:
+            raise RuntimeError("The PDF contains no pages")
         for index, page in enumerate(document):
             image_path = Path(temp_dir) / f"page-{index + 1}.png"
             page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False).save(image_path)
@@ -193,8 +230,7 @@ def process_document(input_path, output_path, engine, task_id=None):
 
 
 def run(args):
-    engine, provider_status = create_engine(args.language, args.model, args.device)
-    emit({"type": "runtime", **provider_status})
+    engine = page_recognizer({}, args.language, args.model, args.device)
     characters = process_document(args.input, args.output, engine)
     emit({"type": "complete", "characters": characters})
 
@@ -211,8 +247,7 @@ def run_server():
             language = str(job.get("language", "ch"))
             model = str(job.get("model", "PP-OCRv6_small"))
             device = str(job.get("device", "auto"))
-            engine, provider_status = cached_engine(engines, language, model, device)
-            emit({"type": "runtime", "task_id": task_id, **provider_status})
+            engine = page_recognizer(engines, language, model, device, task_id)
             characters = process_document(
                 str(job["input"]), str(job["output"]), engine, task_id
             )

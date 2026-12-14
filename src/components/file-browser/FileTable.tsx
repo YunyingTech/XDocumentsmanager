@@ -1,3 +1,5 @@
+import { joinDocumentPath } from '../../lib/documentPath';
+import { usePdfSave } from '../../hooks/usePdfSave';
 import { useCallback, useRef, useEffect } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useFileStore } from '../../stores/fileStore';
@@ -18,6 +20,8 @@ const fileStatusKeys: Record<FileInfo['index_status'], TranslationKey> = {
 
 export function FileTable({ compact = false }: { compact?: boolean }) {
   const { locale, t } = useI18n();
+  const pdf = usePdfSave();
+  const folders = useFolderStore((s) => s.folders);
   const files = useFileStore((s) => s.files);
   const total = useFileStore((s) => s.total);
   const sort = useFileStore((s) => s.sort);
@@ -102,6 +106,7 @@ export function FileTable({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
+      {pdf.controls}
       <div ref={parentRef} className="flex-1 overflow-auto">
         {/* Header */}
       <div className="sticky top-0 z-10 flex items-center h-9 bg-surface-100 dark:bg-surface-900 border-b border-surface-200 dark:border-surface-800 text-xs font-semibold text-surface-500 uppercase tracking-wider">
@@ -171,6 +176,11 @@ export function FileTable({ compact = false }: { compact?: boolean }) {
                   ? 'bg-accent-50 dark:bg-accent-500/10 border-accent-100 dark:border-accent-500/20'
                   : 'hover:bg-surface-50 dark:hover:bg-surface-900'
               }`}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                const folder = folders.find((entry) => entry.id === file.folder_id);
+                if (folder) pdf.contextMenu(event, joinDocumentPath(folder.path, file.relative_path));
+              }}
               onClick={() => selectFile(file.id)}
               aria-pressed={isSelected}
               aria-label={`${file.file_name}, ${t(fileStatusKeys[file.index_status])}`}

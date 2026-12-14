@@ -1,6 +1,6 @@
 [package]
 name = "xdocuments"
-version = "0.1.14"
+version = "0.1.15"
 description = "Desktop PDF document manager for local and SMB collections"
 authors = ["you"]
 license = "MIT"
@@ -37,6 +37,8 @@ md-5 = "0.10"
 
 # File system
 walkdir = "2"
+tempfile = "3"
+same-file = "1"
 rayon = "1"
 notify = { version = "6", features = ["macos_kqueue"] }
 notify-debouncer-full = "0.3"

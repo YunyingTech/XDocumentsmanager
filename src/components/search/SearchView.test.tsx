@@ -7,6 +7,7 @@ const tauri = vi.hoisted(() => ({
   analyzeSearchQuery: vi.fn(),
   search: vi.fn(),
   showInFolder: vi.fn(),
+  savePdfAs: vi.fn(),
 }));
 
 vi.mock('../../lib/tauri', () => tauri);
@@ -82,6 +83,25 @@ describe('search result workflow', () => {
 
     await user.click(screen.getByRole('button', { name: 'Close preview' }));
     expect(useSearchStore.getState().selectedResultId).toBeNull();
+  });
+
+  it('saves the right-clicked PDF independently of preview selection and reports errors', async () => {
+    const result = searchResultFixture(fileFixture({ id: 7, file_name: '审计.pdf' }));
+    useSearchStore.setState({ results: [result] });
+    const user = userEvent.setup();
+    render(<SearchView />);
+    const row = screen.getByRole('button', { name: 'Preview: 审计.pdf' });
+    await user.pointer({ target: row, keys: '[MouseRight]' });
+    const save = screen.getAllByRole('button', { name: 'Save PDF as…' });
+    expect(save).toHaveLength(2);
+    await user.click(save[1]);
+    expect(tauri.savePdfAs).toHaveBeenCalledWith(result.absolute_path);
+    expect(useSearchStore.getState().selectedResultId).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    tauri.savePdfAs.mockRejectedValueOnce('Disk full');
+    await user.click(save[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Disk full');
+    expect(tauri.savePdfAs).toHaveBeenCalledTimes(2);
   });
 
   it('opens the source folder without selecting the search result', async () => {

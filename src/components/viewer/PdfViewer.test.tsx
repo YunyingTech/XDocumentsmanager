@@ -4,12 +4,13 @@ import userEvent from '@testing-library/user-event';
 
 const mocks = vi.hoisted(() => ({
   readFileBytes: vi.fn(),
+  savePdfAs: vi.fn(),
   destroy: vi.fn(),
   getPage: vi.fn(),
   renderCancel: vi.fn(),
 }));
 
-vi.mock('../../lib/tauri', () => ({ readFileBytes: mocks.readFileBytes }));
+vi.mock('../../lib/tauri', () => ({ readFileBytes: mocks.readFileBytes, savePdfAs: mocks.savePdfAs }));
 vi.mock('pdfjs-dist', () => ({
   GlobalWorkerOptions: { workerSrc: '' },
   getDocument: () => ({
@@ -39,9 +40,11 @@ describe('PDF viewer', () => {
     mocks.readFileBytes.mockResolvedValue([37, 80, 68, 70]);
     const onClose = vi.fn();
     const user = userEvent.setup();
-    render(<PdfViewer filePath="C:\\docs\\two-pages.pdf" fileName="two-pages.pdf" onClose={onClose} mode="embedded" />);
+    render(<PdfViewer filePath={'C:\\docs\\two-pages.pdf'} fileName="two-pages.pdf" onClose={onClose} mode="embedded" />);
 
     expect(await screen.findByText('1 / 2')).toBeInTheDocument();
+    await user.keyboard('{Control>}s{/Control}');
+    expect(mocks.savePdfAs).toHaveBeenCalledWith('C:\\docs\\two-pages.pdf');
     await user.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('2 / 2')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Zoom in' }));

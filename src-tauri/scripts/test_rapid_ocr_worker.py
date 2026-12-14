@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 WORKER_PATH = Path(__file__).with_name("rapid_ocr_worker.py")
@@ -86,6 +86,38 @@ class EngineFallbackTests(unittest.TestCase):
         self.assertEqual(status["active_provider"], WORKER.CPU_PROVIDER)
         self.assertFalse(status["accelerated"])
         self.assertIn("adapter unavailable", status["fallback_reason"])
+
+
+    def test_inference_failure_retries_current_page_and_keeps_cpu_for_later_jobs(self):
+        failure = UnicodeDecodeError("utf-8", b"\xc9", 0, 1, "invalid continuation byte")
+        for error in (failure, RuntimeError(f"Traceback ...\nUnicodeDecodeError: {failure}")):
+            gpu = Mock(side_effect=["page one", error])
+            cpu = Mock(return_value="recognized")
+            def create(language, model, mode):
+                provider = WORKER.DML_PROVIDER if mode == "auto" else WORKER.CPU_PROVIDER
+                return (gpu if mode == "auto" else cpu), {
+                    "active_provider": provider, "requested_provider": provider,
+                    "session_providers": [[provider]], "accelerated": mode == "auto",
+                }
+            cache = {}
+            with patch.object(WORKER, "create_engine", side_effect=create) as init, patch.object(WORKER, "emit") as emit:
+                recognize = WORKER.page_recognizer(cache, "ch", "small", "auto", "任务1")
+                self.assertEqual(recognize("1.png"), "page one")
+                self.assertEqual(recognize("2.png"), "recognized")
+                cpu.assert_called_once_with("2.png")
+                status = emit.call_args.args[0]
+                self.assertEqual(status["task_id"], "任务1")
+                self.assertIn("0xc9", status["fallback_reason"])
+                self.assertFalse(status["accelerated"])
+                recognize("3.png")
+                WORKER.page_recognizer(cache, "ch", "small", "auto", "任务2")("4.png")
+                self.assertEqual(init.call_count, 2)
+                self.assertEqual(gpu.call_count, 2)
+                self.assertEqual(cpu.call_count, 3)
+                cpu.side_effect = RuntimeError("CPU failed")
+                with self.assertRaisesRegex(RuntimeError, "CPU failed"):
+                    recognize("5.png")
+                self.assertEqual(cpu.call_count, 4)
 
 
 class OutputTests(unittest.TestCase):

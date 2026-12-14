@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.15 — 2026-12-14
+
+### Fixed
+
+- Save a copy of the original PDF from search results, file rows or the preview, including the preview's Ctrl/Cmd+S shortcut. Use a native PDF save dialog and protect the source from overwrites.
+- Resolve search hits through an independent SQLite reader and move history writes off the response path so long indexing and OCR transactions do not stall search at 78%. Return snippets without sending full OCR transcripts to the UI.
+- Retry a failed accelerated RapidOCR inference on CPU, including DirectML errors reported as UnicodeDecodeError. Reuse the CPU engine for subsequent pages and jobs in the same worker. Already failed documents can be retried after updating.
+
 ## 0.1.13 — 2026-11-22
 
 ### Fixed and improved

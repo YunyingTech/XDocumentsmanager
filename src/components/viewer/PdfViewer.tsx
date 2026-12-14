@@ -1,3 +1,5 @@
+import { usePdfSave } from '../../hooks/usePdfSave';
+import { Save } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
 import { readFileBytes } from '../../lib/tauri';
@@ -15,6 +17,7 @@ interface PdfViewerProps {
 
 export function PdfViewer({ filePath, fileName, onClose, mode = 'modal' }: PdfViewerProps) {
   const { t } = useI18n();
+  const pdf = usePdfSave(filePath);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pageNum, setPageNum] = useState(1);
@@ -70,6 +73,7 @@ export function PdfViewer({ filePath, fileName, onClose, mode = 'modal' }: PdfVi
   return (
     <div
       ref={dialogRef}
+      onContextMenu={(event) => pdf.contextMenu(event, filePath)}
       role={mode === 'modal' ? 'dialog' : 'region'}
       aria-modal={mode === 'modal' ? 'true' : undefined}
       aria-label={`${t('files.preview')}: ${fileName}`}
@@ -84,10 +88,15 @@ export function PdfViewer({ filePath, fileName, onClose, mode = 'modal' }: PdfVi
       }}
       className={`${mode === 'modal' ? 'fixed inset-0 z-50' : 'h-full min-h-0'} flex flex-col overscroll-contain bg-surface-950`}
     >
+      {pdf.controls}
       {/* Toolbar */}
       <div className="flex items-center gap-3 px-4 h-12 bg-surface-900/80 backdrop-blur text-surface-300">
         <span className="text-sm font-medium truncate flex-1">{fileName}</span>
 
+        <button type="button" onClick={() => void pdf.save(filePath)} className="p-1.5 rounded-lg hover:bg-surface-800"
+          title={t('files.saveAs')} aria-label={t('files.saveAs')}>
+          <Save size={16} />
+        </button>
         <button
           onClick={() => setScale((s) => Math.max(0.5, s - 0.2))}
           className="p-1.5 rounded-lg hover:bg-surface-800"

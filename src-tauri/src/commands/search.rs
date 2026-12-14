@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
@@ -97,16 +97,14 @@ pub async fn search(
     let response_app = app.clone();
     let result = crate::background::run(move || {
         let db = crate::background::state::<Database>(&app)?;
-        let conn = db.get_connection();
         let mut hydrated = load_files(
-            &conn,
+            db.path(),
             &search_page
                 .hits
                 .iter()
                 .map(|hit| hit.file_id)
                 .collect::<Vec<_>>(),
         )?;
-        drop(conn);
         let mut results = Vec::with_capacity(search_page.hits.len());
         let snippet_query = highlight_terms.join(" ");
         let scope = filters
@@ -114,7 +112,7 @@ pub async fn search(
             .map_or(SearchScope::All, |filters| filters.scope);
 
         for hit in search_page.hits {
-            let Some((file, folder_path)) = hydrated.remove(&hit.file_id) else {
+            let Some((mut file, folder_path)) = hydrated.remove(&hit.file_id) else {
                 continue;
             };
             let absolute_path = Path::new(&folder_path)
@@ -124,6 +122,8 @@ pub async fn search(
             let searchable_preview =
                 normalize_cjk_ocr_spacing(file.text_preview.as_deref().unwrap_or_default());
             let matched_terms = matched_ai_terms_in_scope(&file, &selected_terms, scope);
+            // text_preview contains the entire OCR transcript. Only return the snippet.
+            file.text_preview = None;
             results.push(SearchResult {
                 snippet: make_snippet(&searchable_preview, &snippet_query),
                 file,
@@ -143,10 +143,13 @@ pub async fn search(
             (total + page_size - 1) / page_size
         };
 
-        let _ = db.get_connection().execute(
-            "INSERT INTO search_history (query_text, result_count) VALUES (?1, ?2)",
-            rusqlite::params![query, total],
-        );
+        // Optional history writes must never hold up the search response.
+        let path = db.path().clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            if let Err(error) = record_history(&path, &query, total) {
+                log::debug!("Search history unavailable: {error}");
+            }
+        });
         emit_progress(&app, request_id, "completed", 100);
         log::info!(
             "Search {} completed with {} results in {} ms",
@@ -310,13 +313,27 @@ fn make_snippet(content: &str, query: &str) -> String {
     content[start..].chars().take(320).collect()
 }
 
-fn load_files(
-    conn: &rusqlite::Connection,
-    file_ids: &[i64],
-) -> Result<HashMap<i64, (FileInfo, String)>, String> {
+fn record_history(path: &Path, query: &str, total: i64) -> rusqlite::Result<()> {
+    let conn =
+        rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    conn.busy_timeout(Duration::from_millis(500))?;
+    conn.execute(
+        "INSERT INTO search_history (query_text, result_count) VALUES (?1, ?2)",
+        rusqlite::params![query, total],
+    )?;
+    Ok(())
+}
+
+fn load_files(path: &Path, file_ids: &[i64]) -> Result<HashMap<i64, (FileInfo, String)>, String> {
     if file_ids.is_empty() {
         return Ok(HashMap::new());
     }
+    // A WAL reader sees committed rows even during a long OCR/index transaction.
+    let conn =
+        rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|error| error.to_string())?;
+    conn.busy_timeout(Duration::from_secs(2))
+        .map_err(|error| error.to_string())?;
     let placeholders = std::iter::repeat("?")
         .take(file_ids.len())
         .collect::<Vec<_>>()
@@ -390,6 +407,33 @@ mod tests {
         normalize_selected_terms, search_highlight_terms, selected_terms_query,
     };
     use crate::models::{FileInfo, SearchFilters, SearchScope};
+
+    #[test]
+    fn resolves_committed_hits_while_ocr_owns_the_writer() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = super::Database::new(&temp.path().to_path_buf()).unwrap();
+        let writer = db.get_connection();
+        writer.execute_batch("INSERT INTO watched_folders(path, display_name) VALUES ('docs', 'docs');
+            INSERT INTO files(folder_id, relative_path, file_name, file_size_bytes, content_hash, file_modified_at, text_preview)
+            VALUES (1, '审计.pdf', '审计.pdf', 8, 'hash', '2026-12-14', 'original');
+            BEGIN IMMEDIATE; UPDATE files SET text_preview = 'pending';").unwrap();
+        let hits = super::load_files(db.path(), &[1, 42]).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[&1].0.text_preview.as_deref(), Some("original"));
+        assert_eq!(hits[&1].1, "docs");
+        writer.execute_batch("COMMIT").unwrap();
+        super::record_history(db.path(), "审计", 1).unwrap();
+        assert_eq!(
+            writer
+                .query_row(
+                    "SELECT result_count FROM search_history WHERE query_text='审计'",
+                    [],
+                    |row| row.get::<_, i64>(0)
+                )
+                .unwrap(),
+            1
+        );
+    }
 
     fn file_fixture() -> FileInfo {
         FileInfo {

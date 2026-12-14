@@ -1,3 +1,5 @@
+import { usePdfSave } from '../../hooks/usePdfSave';
+import { Save } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchStore } from '../../stores/searchStore';
 import { formatFileSize, formatDate } from '../../lib/format';
@@ -7,6 +9,7 @@ import { useI18n } from '../../lib/i18n';
 
 export function SearchResults() {
   const { locale, t } = useI18n();
+  const pdf = usePdfSave();
   const [openingPath, setOpeningPath] = useState<string | null>(null);
   const [folderError, setFolderError] = useState<{ path: string; message: string } | null>(null);
 
@@ -35,6 +38,7 @@ export function SearchResults() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {pdf.controls}
       {folderError && (
         <div role="alert" className="shrink-0 break-words border-b border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
           <p>{t('search.openFolderFailed', { error: folderError.message })}</p>
@@ -45,6 +49,7 @@ export function SearchResults() {
         {results.map((result) => (
         <article
           key={result.file.id}
+          onContextMenu={(event) => pdf.contextMenu(event, result.absolute_path)}
           style={{ contentVisibility: 'auto', containIntrinsicSize: '0 160px' }}
           className={`card relative p-4 transition-colors hover:border-accent-300 focus-within:ring-2 focus-within:ring-accent-500 dark:hover:border-accent-600 ${
             selectedResultId === result.file.id
@@ -83,6 +88,11 @@ export function SearchResults() {
                   {openingPath === result.absolute_path
                     ? <LoaderCircle size={13} className="animate-spin" />
                     : <FolderOpen size={13} />}
+                </button>
+                <button type="button" className="btn-ghost pointer-events-auto relative z-20 shrink-0 rounded p-1"
+                  title={t('files.saveAs')} aria-label={t('files.saveAs')}
+                  onClick={() => void pdf.save(result.absolute_path)}>
+                  <Save size={13} />
                 </button>
               </div>
               {/* Snippet */}
