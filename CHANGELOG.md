@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.16 — 2026-12-17
+
+### Fixed
+
+- Disable the browser's default right-click menu throughout the app so document actions remain predictable.
+- Keep a dedicated Save As action when right-clicking a PDF file in the file list, search results or preview, and close the menu after the action is selected.
+
 ## 0.1.15 — 2026-12-14
 
 ### Fixed

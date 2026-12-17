@@ -25,6 +25,17 @@ export function usePdfSave(previewPath?: string) {
   }, []);
 
   useEffect(() => {
+    if (!menu) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-file-context-menu]')) return;
+      setMenu(null);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer, true);
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer, true);
+  }, [menu]);
+
+  useEffect(() => {
     if (!previewPath && !menu) return;
     function keydown(event: KeyboardEvent) {
       if (event.key === 'Escape' && menu) {
@@ -34,7 +45,7 @@ export function usePdfSave(previewPath?: string) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         // A right-clicked row can differ from the PDF in the preview pane.
-        if (!menu && document.querySelector('[data-pdf-menu]')) return;
+        if (!menu && document.querySelector('[data-file-context-menu]')) return;
         const path = menu?.path ?? previewPath;
         if (path && !event.repeat) void save(path);
       }
@@ -50,7 +61,7 @@ export function usePdfSave(previewPath?: string) {
 
   const controls = <>
     {menu && createPortal(
-      <button type="button" data-pdf-menu autoFocus onBlur={() => setMenu(null)}
+      <button type="button" data-file-context-menu autoFocus
         onContextMenu={(event) => event.preventDefault()}
         onClick={() => void save(menu.path)}
         style={{ left: Math.max(0, Math.min(menu.x, window.innerWidth - 192)), top: Math.max(0, Math.min(menu.y, window.innerHeight - 48)) }}

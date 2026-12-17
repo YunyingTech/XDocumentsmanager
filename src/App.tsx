@@ -80,6 +80,16 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    // Keep the application context menu consistent. File surfaces provide their
+    // own Save As action when the user right-clicks a document.
+    const suppressNativeContextMenu = (event: MouseEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('contextmenu', suppressNativeContextMenu);
+    return () => window.removeEventListener('contextmenu', suppressNativeContextMenu);
+  }, []);
+
+  useEffect(() => {
     document.documentElement.lang = language;
     document.title = language === 'zh-CN' ? 'XDocuments 文档管理器' : 'XDocuments Manager';
   }, [language]);

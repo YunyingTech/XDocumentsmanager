@@ -92,7 +92,7 @@ describe('search result workflow', () => {
     render(<SearchView />);
     const row = screen.getByRole('button', { name: 'Preview: 审计.pdf' });
     await user.pointer({ target: row, keys: '[MouseRight]' });
-    const save = screen.getAllByRole('button', { name: 'Save PDF as…' });
+    const save = screen.getAllByRole('button', { name: 'Save file as…' });
     expect(save).toHaveLength(2);
     await user.click(save[1]);
     expect(tauri.savePdfAs).toHaveBeenCalledWith(result.absolute_path);
